@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Room Booking</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#183153;--navy2:#25476A;--teal:#1D8A83;--tealbg:#E8F5F2;--btn:#17756F;--bg:#F6F8FB;--txt:#263445;--mut:#566277;--line:#E3E8EF;--ok:#1B7556;--okbg:#E8F6EF;--bad:#B8403C;--badbg:#FCEDEC;--warn:#8A5A00;--warnbg:#FFF5E5;--res:#3F5F9E;--resbg:#EDF2FC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 Inter,system-ui,sans-serif}
+[dir=rtl] body,[dir=rtl] button,[dir=rtl] input,[dir=rtl] select{font-family:Cairo,Inter,system-ui,sans-serif}
+header{background:var(--navy);color:#fff}
+.wrap{max-width:1040px;margin:0 auto;padding:16px}
+nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+nav b{margin-inline-end:auto;font-size:18px}
+nav button{background:none;border:0;color:#fff;padding:8px 12px;min-height:44px;border-radius:8px;cursor:pointer;font:inherit}
+nav button[aria-current=page]{background:var(--navy2);font-weight:700}
+h1{font-size:24px;margin:8px 0 16px;color:var(--navy);line-height:1.3}
+h2{font-size:18px;margin:16px 0 8px;color:var(--navy)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.card.dim{border-style:dashed;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:8px 0 16px}
+.stat{border-radius:12px;padding:12px;font-weight:600}.stat span{display:block;font-size:30px;line-height:1.2}
+.bd{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;font-weight:600;margin:2px 0;margin-inline-end:4px}
+.ok{background:var(--okbg);color:var(--ok)}.bad{background:var(--badbg);color:var(--bad)}.warn{background:var(--warnbg);color:var(--warn)}.res{background:var(--resbg);color:var(--res)}
+button{font:inherit;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+button.p{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:700}
+button.lk{border:0;background:none;text-decoration:underline;padding:8px 0}
+button:disabled{opacity:.55;cursor:not-allowed}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #8E9AAB;border-radius:8px;font:inherit;background:#fff;color:inherit}
+input[type=checkbox]{width:auto;min-height:0}
+.row{display:flex;flex-wrap:wrap;gap:12px}.row>*{flex:1 1 150px}
+.msg{padding:12px;border-radius:10px;margin:12px 0}
+.mut{color:var(--mut);font-size:14px}
+.box{background:var(--tealbg);border-radius:12px;padding:16px;margin:12px 0}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:start}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+h1:focus{outline:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav id="nav" aria-label="Main"></nav></div></header>
+<div class="wrap"><div id="live" role="status" aria-live="polite" class="mut"></div><main id="app"></main></div>
+<script>
+const $=s=>document.querySelector(s);
+const T={en:{app:'Library Room Booking',dash:'Home',rooms:'Browse rooms',book:'Book a room',res:'My reservations',help:'Contact library staff',out:'Sign out',email:'Email',pw:'Password',in:'Sign in',badLogin:'Email or password is incorrect.',hi:'Welcome,',next:'Your next reservation',none:'You have no upcoming reservations.',find:'Find a room',now:'Rooms right now',s_av:'Available',s_oc:'Occupied',s_rs:'Reserved',s_nd:'No sensor data',upd:'Last updated',stale:'Sensor data is old',sim:'Simulated sensor',live:'Live sensor',when:'When do you need a room?',date:'Date',start:'Start time',len:'How long',hrs:'hour(s)',grp:'Number of students',show:'Show free rooms',hint:'You see which rooms are free before you choose.',free:'Free rooms',chg:'← Change time',choose:'Choose',review:'Check your booking',chgRoom:'← Change room',confirm:'Confirm booking',booked:'Booked:',ref:'Booking reference',door:'Show this booking reference at the door.',more:'Book another room',cT:n=>n+' was just booked',cB:'Someone else booked it for the time you chose. These rooms are free at the same time:',noAlt:'No other room is free at that time. Try a different time or contact library staff.',staff:'Staff contact details have not been set up in this system yet. Please ask at the library desk.',filters:'Filters',quiet:'Environment',any:'Any',q_quiet:'Quiet',q_normal:'Normal',q_collaborative:'Collaborative',fac:'Facility',onlyAv:'Only rooms free at this time',sort:'Sort by',s_best:'Best match',s_cap:'Capacity',apply:'Apply',cap:'Capacity',occ:'In the room now',p_oc:'Occupied',p_em:'Empty',r_now:'Reserved now',f_at:'Free at your time',r_at:'Reserved at your time',small:'Too small for your group',cancel:'Cancel reservation',cQ:'Cancel this reservation?',up:'Upcoming',past:'Past',canc:'Cancelled',noRes:'Nothing here yet.',net:'Cannot reach the server. Your choices are kept; try again.',db:'The database is unavailable. Please try again.',vPast:'Please choose a time in the future.',vGrp:'Enter a group size of at least 1.',big:'This room holds fewer students than your group.',load:'Loading…',noRooms:'No rooms match these filters.',grpL:'students',people:'Group'},
+ar:{app:'حجز غرف المكتبة',dash:'الرئيسية',rooms:'تصفح الغرف',book:'احجز غرفة',res:'حجوزاتي',help:'التواصل مع موظفي المكتبة',out:'تسجيل الخروج',email:'البريد الإلكتروني',pw:'كلمة المرور',in:'تسجيل الدخول',badLogin:'البريد الإلكتروني أو كلمة المرور غير صحيحة.',hi:'مرحبًا،',next:'حجزك القادم',none:'ليس لديك حجوزات قادمة.',find:'ابحث عن غرفة',now:'الغرف الآن',s_av:'متاحة',s_oc:'مشغولة',s_rs:'محجوزة',s_nd:'لا توجد بيانات من المستشعر',upd:'آخر تحديث',stale:'بيانات المستشعر قديمة',sim:'مستشعر تجريبي (محاكاة)',live:'مستشعر فعلي',when:'متى تحتاج الغرفة؟',date:'التاريخ',start:'وقت البدء',len:'المدة',hrs:'ساعة',grp:'عدد الطلاب',show:'عرض الغرف المتاحة',hint:'ترى الغرف المتاحة قبل أن تختار.',free:'الغرف المتاحة',chg:'→ تغيير الوقت',choose:'اختيار',review:'راجع حجزك',chgRoom:'→ تغيير الغرفة',confirm:'تأكيد الحجز',booked:'تم الحجز:',ref:'رقم الحجز',door:'أظهر رقم الحجز هذا عند الباب.',more:'احجز غرفة أخرى',cT:n=>'تم حجز '+n+' للتو',cB:'حجزها شخص آخر في الوقت الذي اخترته. هذه الغرف متاحة في نفس الوقت:',noAlt:'لا توجد غرفة أخرى متاحة في ذلك الوقت. جرّب وقتًا آخر أو تواصل مع موظفي المكتبة.',staff:'لم تتم إضافة بيانات التواصل مع الموظفين إلى النظام بعد. يرجى مراجعة مكتب المكتبة.',filters:'التصفية',quiet:'بيئة الدراسة',any:'أي',q_quiet:'هادئة',q_normal:'عادية',q_collaborative:'تعاونية',fac:'المرافق',onlyAv:'الغرف المتاحة في هذا الوقت فقط',sort:'الترتيب',s_best:'الأنسب',s_cap:'السعة',apply:'تطبيق',cap:'السعة',occ:'الموجودون الآن',p_oc:'مشغولة',p_em:'فارغة',r_now:'محجوزة الآن',f_at:'متاحة في وقتك',r_at:'محجوزة في وقتك',small:'صغيرة على مجموعتك',cancel:'إلغاء الحجز',cQ:'هل تريد إلغاء هذا الحجز؟',up:'القادمة',past:'السابقة',canc:'الملغاة',noRes:'لا يوجد شيء هنا بعد.',net:'تعذر الوصول إلى الخادم. تم الاحتفاظ باختياراتك، حاول مرة أخرى.',db:'قاعدة البيانات غير متاحة. حاول مرة أخرى.',vPast:'يرجى اختيار وقت في المستقبل.',vGrp:'أدخل عدد طلاب لا يقل عن ١.',big:'سعة هذه الغرفة أقل من عدد طلاب مجموعتك.',load:'جارٍ التحميل…',noRooms:'لا توجد غرف تطابق هذه التصفية.',grpL:'طلاب',people:'المجموعة'}};
+const FAC={ar:{'Wi-Fi':'واي فاي','Whiteboard':'سبورة','Power outlets':'مآخذ كهرباء'}};
+let L=localStorage.getItem('lang')||'en',U=null,V='login',ROOMS=[],AV=null,AVERR='',RES=[],ALT=[],BUSY=false,SHOWHELP=false,CONF=null,ERR='';
+const F={quiet:'',fac:'',only:false,sort:'best'};
+const t=k=>T[L][k]??k,num=n=>L==='ar'?String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):String(n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso=d=>d.toLocaleDateString('sv-SE'),pad=n=>String(n).padStart(2,'0'),hh=h=>pad(h)+':00';
+const W=(()=>{const d=new Date();let h=d.getHours()+1;if(h>20){d.setDate(d.getDate()+1);h=8}return{date:iso(d),start:Math.max(h,8),len:2,group:2,room:null}})();
+const fmtH=(h,m=0)=>num(h%12||12)+':'+num(pad(m))+' '+(L==='ar'?(h<12?'ص':'م'):(h<12?'AM':'PM'));
+const fmtT=s=>{const[h,m]=s.split(':').map(Number);return fmtH(h,m)};
+const fmtD=d=>new Date(d+'T00:00').toLocaleDateString(L==='ar'?'ar-SA-u-ca-gregory-nu-arab':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const slotTxt=()=>fmtD(W.date)+(L==='ar'?'، ':', ')+fmtH(W.start)+'–'+fmtH(W.start+W.len)+' · '+num(W.group)+' '+t('grpL');
+const rn=r=>L==='ar'?r.room_name.replace('Room','غرفة').replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):r.room_name;
+const fac=f=>L==='ar'&&FAC.ar[f]||f;
+const say=m=>{$('#live').textContent=m||''};
+async function api(p,o={}){try{const r=await fetch(p,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...o});return{status:r.status,body:await r.json().catch(()=>({}))}}catch(e){return{status:0,body:{}}}}
+const errMsg=r=>r.status===0?t('net'):r.body.error==='DB_UNAVAILABLE'?t('db'):r.body.error==='GROUP_TOO_LARGE'?t('big'):(r.body.message||t('net'));
+
+/* ---- data ---- */
+async function loadRooms(){const r=await api('/api/rooms');if(r.status===200)ROOMS=r.body;else say(errMsg(r))}
+async function loadSlot(){
+  const q=new URLSearchParams({date:W.date,start:hh(W.start),end:hh(W.start+W.len),group_size:W.group});
+  const[a]=await Promise.all([api('/api/rooms/availability?'+q),loadRooms()]);
+  AV=null;AVERR='';
+  if(a.status===200){AV={};a.body.data.forEach(x=>AV[x.room_id]=x)}else AVERR=errMsg(a);
+}
+async function loadRes(){const r=await api('/api/reservations');if(r.status===401){U=null;return go('login')}if(r.status===200)RES=r.body.data;else say(errMsg(r))}
+const phys=r=>(r.physical_status==='unknown'||r.age_seconds==null||r.age_seconds>60)?'nodata':r.physical_status;
+
+/* ---- views ---- */
+function renderNav(){
+  const items=U?[['dash','dash'],['rooms','rooms'],['slot','book'],['asst','asst'],['res','res'],['prof','prof']]:[];
+  $('#nav').innerHTML='<b>'+t('app')+'</b>'+items.map(([v,k])=>`<button data-act="go" data-v="${v}" ${V===v||(V==='review'&&v==='slot')?'aria-current="page"':''}>${t(k)}</button>`).join('')
+   +(U?`<button data-act="help">${t('help')}</button><button data-act="out">${t('out')}</button>`:'')
+   +`<button data-act="lang" lang="${L==='ar'?'en':'ar'}">${L==='ar'?'English':'العربية'}</button>`;
+}
+function badge(c,txt){return`<span class="bd ${c}">${txt}</span>`}
+function sensorLine(r){
+  const nd=phys(r)==='nodata';
+  if(r.age_seconds==null)return`<p class="mut">${t('s_nd')}</p>`;
+  const when=new Date(Date.now()-r.age_seconds*1000).toLocaleTimeString(L==='ar'?'ar-SA-u-nu-arab':'en-GB',{hour:'2-digit',minute:'2-digit'});
+  return`<p class="mut">${r.data_source==='esp32'?t('live'):t('sim')} · ${t('upd')}: ${when}${nd?' · '+badge('warn',t('stale')):''}</p>`;
+}
+function card(r){
+  const p=phys(r),a=AV&&AV[r.room_id],can=a?a.available:true;
+  const pb=p==='occupied'?badge('bad',t('p_oc')):p==='available'?badge('ok',t('p_em')):badge('warn',t('s_nd'));
+  const rb=(r.reserved_now?badge('res',t('r_now')):'')+(a?(a.available?badge('ok',t('f_at')):badge(a.reason==='TOO_SMALL'?'warn':'res',a.reason==='TOO_SMALL'?t('small'):t('r_at'))):'');
+  return`<article class="card ${can?'':'dim'}"><div class="top"><h2 style="margin:0">${esc(rn(r))}</h2><span class="mut">${t('cap')}: ${num(r.capacity)}</span></div>
+  <div>${pb}${rb}</div>
+  <p>${t('occ')}: ${p==='nodata'?'—':num(r.current_occupancy)+' / '+num(r.capacity)}</p>
+  <p class="mut">${(r.facilities||[]).map(f=>esc(fac(f))).join(' · ')} · ${t('q_'+r.quietness_category)}</p>${sensorLine(r)}
+  <button class="p" data-act="pick" data-id="${r.room_id}" ${can?'':'disabled'}>${t('choose')} ${esc(rn(r))}</button></article>`;
+}
+function list(){
+  let rs=ROOMS.filter(r=>(!F.quiet||r.quietness_category===F.quiet)&&(!F.fac||(r.facilities||[]).includes(F.fac))&&(!F.only||(AV?AV[r.room_id]?.available:phys(r)!=='occupied')));
+  rs.sort((x,y)=>F.sort==='cap'?x.capacity-y.capacity:(AV?(AV[y.room_id]?.available|0)-(AV[x.room_id]?.available|0):0)||Math.abs(x.capacity-W.group)-Math.abs(y.capacity-W.group));
+  return rs.length?`<div class="grid">${rs.map(card).join('')}</div>`:`<p class="card">${t('noRooms')}</p>`;
+}
+function slotForm(withFilters){
+  const so=[...Array(13)].map((_,i)=>i+8).map(h=>`<option value="${h}" ${h===W.start?'selected':''}>${fmtH(h)}</option>`).join('');
+  const lo=[1,2,3].map(n=>`<option value="${n}" ${n===W.len?'selected':''}>${num(n)} ${t('hrs')}</option>`).join('');
+  const sel=(id,cur,opts)=>`<select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`).join('')}</select>`;
+  return`<div class="row"><div><label for="d">${t('date')}</label><input type="date" id="d" min="${iso(new Date())}" value="${W.date}"></div>
+  <div><label for="st">${t('start')}</label><select id="st">${so}</select></div><div><label for="ln">${t('len')}</label><select id="ln">${lo}</select></div>
+  <div><label for="g">${t('grp')}</label><input type="number" id="g" min="1" max="20" value="${W.group}"></div></div>`+(withFilters?
+  `<div class="row"><div><label for="fq">${t('quiet')}</label>${sel('fq',F.quiet,[['',t('any')],['quiet',t('q_quiet')],['normal',t('q_normal')],['collaborative',t('q_collaborative')]])}</div>
+  <div><label for="ff">${t('fac')}</label>${sel('ff',F.fac,[['',t('any')],...['Wi-Fi','Whiteboard','Power outlets'].map(f=>[f,fac(f)])])}</div>
+  <div><label for="fs">${t('sort')}</label>${sel('fs',F.sort,[['best',t('s_best')],['cap',t('s_cap')]])}</div></div>
+  <label><input type="checkbox" id="fo" ${F.only?'checked':''}> ${t('onlyAv')}</label>`:'');
+}
+const VIEWS={
+ login:()=>`<h1 tabindex="-1">${t('in')}</h1><form id="lf" class="card" style="max-width:380px"><label for="em">${t('email')}</label><input id="em" type="email" autocomplete="username" required>
+  <label for="pw">${t('pw')}</label><input id="pw" type="password" autocomplete="current-password" required><div id="lerr" class="msg bad" role="alert" hidden>${t('badLogin')}</div>
+  <button class="p" style="width:100%;margin-top:16px">${t('in')}</button></form>`,
+ dash:()=>{
+  const c={av:0,oc:0,rs:0,nd:0};ROOMS.forEach(r=>{const p=phys(r);p==='occupied'?c.oc++:r.reserved_now?c.rs++:p==='nodata'?c.nd++:c.av++});
+  const today=iso(new Date()),nx=RES.filter(x=>x.status==='confirmed'&&x.booking_date>=today).sort((a,b)=>(a.booking_date+a.start_time).localeCompare(b.booking_date+b.start_time))[0];
+  const last=ROOMS.map(r=>r.age_seconds).filter(x=>x!=null);
+  return`<h1 tabindex="-1">${t('hi')} ${esc(U.full_name)}</h1>
+  <div class="card"><h2 style="margin-top:0">${t('next')}</h2>${nx?`<p><b>${esc(rn({room_name:nx.room_name}))}</b> · ${fmtD(nx.booking_date)}, ${fmtT(nx.start_time)}–${fmtT(nx.end_time)}</p>`:`<p>${t('none')}</p>`}
+  <button class="p" data-act="go" data-v="slot">${t('find')}</button></div>
+  <h2>${t('now')}</h2><div class="stats"><div class="stat ok"><span>${num(c.av)}</span>${t('s_av')}</div><div class="stat bad"><span>${num(c.oc)}</span>${t('s_oc')}</div><div class="stat res"><span>${num(c.rs)}</span>${t('s_rs')}</div><div class="stat warn"><span>${num(c.nd)}</span>${t('s_nd')}</div></div>
+  <p class="mut">${last.length?t('upd')+': '+num(Math.min(...last))+(L==='ar'?' ثانية':' s ago'):t('s_nd')}</p>`},
+ rooms:()=>`<h1 tabindex="-1">${t('rooms')}</h1><div class="card"><h2 style="margin-top:0">${t('filters')}</h2>${slotForm(true)}<button class="p" data-act="apply" style="margin-top:12px">${t('apply')}</button></div>
+  ${AVERR?`<div class="msg warn">${esc(AVERR)}</div>`:''}<div id="list" style="margin-top:16px">${list()}</div>`,
+ slot:()=>`<h1 tabindex="-1">${t('when')}</h1><div class="card" style="max-width:560px">${slotForm(false)}${ERR?`<div class="msg bad">${esc(ERR)}</div>`:''}<button class="p" data-act="show" style="margin-top:16px;width:100%">${t('show')}</button><p class="mut">${t('hint')}</p></div>`,
+ free:()=>`<button class="lk" data-act="go" data-v="slot">${t('chg')}</button><h1 tabindex="-1">${t('free')}</h1><p class="mut">${slotTxt()}</p>${AVERR?`<div class="msg bad">${esc(AVERR)}</div>`:''}<div id="list">${list()}</div>`,
+ review:()=>{const r=ROOMS.find(x=>x.room_id===W.room);return`<button class="lk" data-act="go" data-v="free">${t('chgRoom')}</button><h1 tabindex="-1">${t('review')}</h1>
+  <div class="box"><b>${esc(rn(r))}</b><br>${slotTxt()}</div>${ERR?`<div class="msg bad">${esc(ERR)}</div>`:''}<button class="p" data-act="confirm" ${BUSY?'disabled':''}>${t('confirm')}</button>`},
+ done:()=>{const r=ROOMS.find(x=>x.room_id===W.room);return`<h1 tabindex="-1">${t('booked')} ${esc(rn(r))}</h1><div class="box"><b>${esc(rn(r))}</b><br>${slotTxt()}<br>${t('ref')}: <b dir="ltr">${esc(CONF)}</b></div><p>${t('door')}</p><button class="p" data-act="go" data-v="slot">${t('more')}</button>`},
+ conflict:()=>{const r=ROOMS.find(x=>x.room_id===W.room);return`<h1 tabindex="-1">${t('cT')(esc(rn(r)))}</h1><p>${t('cB')}</p><p class="mut">${slotTxt()}</p>
+  ${ALT.length?`<div class="grid">${ALT.map(a=>`<div class="card"><b>${esc(rn(a))}</b> <span class="mut">${t('cap')}: ${num(a.capacity)}</span><br><button class="p" style="margin-top:8px" data-act="pick" data-id="${a.room_id}">${t('choose')} ${esc(rn(a))}</button></div>`).join('')}</div>`:`<div class="msg warn">${t('noAlt')}</div>`}
+  <p><button class="lk" data-act="go" data-v="slot">${t('chg').replace('← ','').replace('→ ','')}</button> <button class="lk" data-act="help">${t('help')}</button></p>`},
+ res:()=>{const today=iso(new Date()),now=new Date().toTimeString().slice(0,5);
+  const up=x=>x.status==='confirmed'&&(x.booking_date>today||(x.booking_date===today&&x.end_time.slice(0,5)>now));
+  const g=[[t('up'),RES.filter(up)],[t('past'),RES.filter(x=>!up(x)&&x.status!=='cancelled')],[t('canc'),RES.filter(x=>x.status==='cancelled')]];
+  return`<h1 tabindex="-1">${t('res')}</h1>`+g.map(([n,xs],i)=>`<h2>${n}</h2>`+(xs.length?xs.map(x=>`<div class="card" style="margin-bottom:8px"><div class="top"><b>${esc(rn({room_name:x.room_name}))}</b><span class="mut" dir="ltr">${esc(x.booking_reference)}</span></div>
+   <p>${fmtD(x.booking_date)}, ${fmtT(x.start_time)}–${fmtT(x.end_time)} · ${t('people')}: ${num(x.group_size)}</p>${i===0?`<button data-act="cancelRes" data-id="${x.reservation_id}">${t('cancel')}</button>`:''}</div>`).join(''):`<p class="mut">${t('noRes')}</p>`)).join('')}
+};
+
+Object.assign(T.en,{asst:'Assistant',prof:'Profile',demo:'Demo mode: this assistant follows simple rules. It is not a connected AI model.',askPh:'e.g. A quiet room for 3 students tomorrow 2 PM to 4 PM',send:'Send',say:'Say it',stop:'Stop listening',listening:'Listening… speak now. You can edit the text before sending.',micNote:'Voice is optional. Your browser will ask for microphone access.',noVoice:'Voice input is not available in this browser. Please type instead.',you:'You',bot:'Assistant',confirmQ:'Confirm this booking?',yes:'Yes, book it',no:'No, change it',again:'Okay. Tell me what to change, for example the time or group size.',recT:'Recommended for you',recNote:'Based on your saved preferences and live availability.',dismiss:'Not for me',pq:'Preferred environment',pc:'Preferred capacity',pf:'Preferred facilities',pt:'Preferred start time',save:'Save preferences',saved:'Preferences saved.',handoff:'Need a person? Contact library staff.'});Object.assign(T.ar,{asst:'المساعد',prof:'الملف الشخصي',demo:'وضع تجريبي: هذا المساعد يعمل بقواعد بسيطة وليس نموذج ذكاء اصطناعي متصلًا.',askPh:'مثال: غرفة هادئة لـ٣ طلاب غدًا من ٢ م إلى ٤ م',send:'إرسال',say:'قلها',stop:'إيقاف الاستماع',listening:'جارٍ الاستماع… تحدث الآن. يمكنك تعديل النص قبل الإرسال.',micNote:'الصوت اختياري. سيطلب المتصفح إذن الميكروفون.',noVoice:'الإدخال الصوتي غير متاح في هذا المتصفح. يرجى الكتابة.',you:'أنت',bot:'المساعد',confirmQ:'هل تؤكد هذا الحجز؟',yes:'نعم، احجز',no:'لا، سأغيّر',again:'حسنًا. أخبرني بما تريد تغييره، مثل الوقت أو عدد الطلاب.',recT:'مقترحة لك',recNote:'بناءً على تفضيلاتك المحفوظة والتوفر الحالي.',dismiss:'لا تناسبني',pq:'بيئة الدراسة المفضلة',pc:'السعة المفضلة',pf:'المرافق المفضلة',pt:'وقت البدء المفضل',save:'حفظ التفضيلات',saved:'تم حفظ التفضيلات.',handoff:'تحتاج إلى شخص؟ تواصل مع موظفي المكتبة.'});
+let CHAT=[],AST={},REC=[],PREF={},SR=null,VERR=false;
+async function loadRecs(){const r=await api('/api/ai/recommendations',{method:'POST',body:JSON.stringify({date:W.date,start:hh(W.start),end:hh(W.start+W.len),group_size:W.group,lang:L})});REC=r.status===200?r.body.data:[]}
+async function loadPrefs(){const r=await api('/api/preferences');PREF=r.status===200?r.body.data:{}}
+const recsHtml=()=>REC.length?`<h2>${t('recT')}</h2><p class="mut">${t('recNote')} ${slotTxt()}</p><div class="grid">${REC.map(r=>`<div class="card"><b>${esc(rn(r))}</b><p>${esc(r.explanation)}</p><button class="p" data-act="recPick" data-id="${r.room_id}">${t('choose')} ${esc(rn(r))}</button> <button data-act="recNo" data-id="${r.room_id}">${t('dismiss')}</button></div>`).join('')}</div>`:'';
+const dash0=VIEWS.dash;VIEWS.dash=()=>dash0()+recsHtml();
+VIEWS.asst=()=>`<h1 tabindex="-1">${t('asst')}</h1><p class="msg warn">${t('demo')}</p><div id="log" role="log" aria-live="polite">${CHAT.map(m=>`<div class="card" style="margin:8px 0"><b>${m.who==='u'?t('you'):t('bot')}:</b> ${esc(m.text)}${m.rooms&&m.rooms.length?`<div class="grid" style="margin-top:8px">${m.rooms.map(r=>`<div class="card"><b>${esc(rn(r))}</b><p>${esc(r.explanation)}</p><button class="p" data-act="aPick" data-id="${r.room_id}">${t('choose')} ${esc(rn(r))}</button></div>`).join('')}</div>`:''}${m.confirm?`<p><button class="p" data-act="aYes">${t('yes')}</button> <button data-act="aNo">${t('no')}</button></p>`:''}${m.handoff?`<p><button class="lk" data-act="help">${t('handoff')}</button></p>`:''}</div>`).join('')}</div>
+<label for="msg">${t('asst')}</label><input id="msg" placeholder="${esc(t('askPh'))}" autocomplete="off"><div class="row" style="margin-top:8px"><button class="p" data-act="aSend">${t('send')}</button><button data-act="aSay" id="say">${t('say')}</button><button data-act="aStop" id="stp" hidden>${t('stop')}</button></div><p class="mut" id="vst">${t('micNote')}</p>`;
+VIEWS.prof=()=>{const p=PREF,f=p.facilities||[];return`<h1 tabindex="-1">${t('prof')}</h1><div class="card" style="max-width:560px"><label for="pq">${t('pq')}</label><select id="pq">${[['',t('any')],['quiet',t('q_quiet')],['normal',t('q_normal')],['collaborative',t('q_collaborative')]].map(([v,l])=>`<option value="${v}" ${v===(p.quietness||'')?'selected':''}>${l}</option>`).join('')}</select><label for="pc">${t('pc')}</label><input type="number" id="pc" min="1" max="20" value="${p.capacity||''}"><fieldset style="border:0;padding:0;margin:12px 0 0"><legend style="font-weight:600">${t('pf')}</legend>${['Wi-Fi','Whiteboard','Power outlets'].map(x=>`<label style="font-weight:400"><input type="checkbox" class="pfc" value="${x}" ${f.includes(x)?'checked':''}> ${esc(fac(x))}</label>`).join('')}</fieldset><label for="pt">${t('pt')}</label><input type="time" id="pt" value="${(p.start_time||'').slice(0,5)}"><button class="p" style="margin-top:16px" data-act="pSave">${t('save')}</button></div>`};
+const fb=(id,ev,src)=>api('/api/ai/feedback',{method:'POST',body:JSON.stringify({room_id:+id,event_type:ev,source:src})});
+async function onAct2(b){const a=b.dataset.act,SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(a==='aSend'){const m=($('#msg').value||'').trim();if(!m)return true;CHAT.push({who:'u',text:m});const r=await api('/api/ai/chat',{method:'POST',body:JSON.stringify({message:m,state:AST,lang:L})});
+  if(r.status===200){const d=r.body.data;AST=d.state;CHAT.push({who:'b',text:d.reply,rooms:d.rooms,handoff:d.handoff})}else if(r.status===401){U=null;go('login');return true}else CHAT.push({who:'b',text:errMsg(r),handoff:true});render();$('#msg').focus();return true}
+ if(a==='aPick'){if(!ROOMS.length)await loadRooms();W.date=AST.date;W.start=+AST.start.slice(0,2);W.len=+AST.end.slice(0,2)-W.start;W.group=AST.group;W.room=+b.dataset.id;fb(W.room,'selected','assistant');
+  const r=ROOMS.find(x=>x.room_id===W.room)||{room_name:'Room'};CHAT.push({who:'b',text:rn(r)+' · '+slotTxt()+'. '+t('confirmQ'),confirm:true});render();return true}
+ if(a==='aYes'){AST={};CHAT=[];await onAct({dataset:{act:'confirm'}});return true}
+ if(a==='aNo'){CHAT.push({who:'b',text:t('again')});render();$('#msg').focus();return true}
+ if(a==='aSay'){if(!SRc){$('#vst').textContent=t('noVoice');return true}VERR=false;SR=new SRc();SR.lang=L==='ar'?'ar-SA':'en-US';SR.interimResults=false;
+  SR.onresult=e=>{$('#msg').value=e.results[0][0].transcript;$('#msg').focus()};SR.onerror=()=>{VERR=true;$('#vst').textContent=t('noVoice')};
+  SR.onend=()=>{if(!VERR)$('#vst').textContent=t('micNote');$('#stp').hidden=true;$('#say').hidden=false};SR.start();$('#vst').textContent=t('listening');$('#stp').hidden=false;$('#say').hidden=true;return true}
+ if(a==='aStop'){if(SR)SR.stop();return true}
+ if(a==='recPick'){W.room=+b.dataset.id;fb(W.room,'selected','recommendation');go('review');return true}
+ if(a==='recNo'){fb(b.dataset.id,'rejected','recommendation');REC=REC.filter(r=>r.room_id!==+b.dataset.id);render();return true}
+ if(a==='pSave'){const r=await api('/api/preferences',{method:'PUT',body:JSON.stringify({quietness:$('#pq').value||null,capacity:+$('#pc').value||null,facilities:[...document.querySelectorAll('.pfc:checked')].map(x=>x.value),start_time:$('#pt').value||null})});
+  say(r.status===200?t('saved'):errMsg(r));if(r.status===200)await loadPrefs();return true}
+ return false}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='msg'){e.preventDefault();onAct({dataset:{act:'aSend'}})}});
+function render(){
+  document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';document.title=t('app');
+  renderNav();
+  $('#app').innerHTML=(SHOWHELP&&U?`<div class="msg warn" role="alert">${t('staff')}</div>`:'')+VIEWS[V]();
+  const h=$('#app h1');if(h)h.focus({preventScroll:false});
+}
+async function go(v){
+  V=v;ERR='';say('');
+  if(v==='dash'){await Promise.all([loadRooms(),loadRes(),loadRecs()])}
+  if(v==='prof'){await loadPrefs()}
+  if(v==='rooms'){await loadSlot()}
+  if(v==='res'){await loadRes()}
+  if(v==='free'&&!ROOMS.length){await loadSlot()}
+  render();
+}
+function readSlot(){
+  W.date=$('#d').value;W.start=+$('#st').value;W.len=+$('#ln').value;W.group=parseInt($('#g').value,10)||0;
+  if($('#fq')){F.quiet=$('#fq').value;F.fac=$('#ff').value;F.sort=$('#fs').value;F.only=$('#fo').checked}
+  if(W.group<1)return t('vGrp');
+  if(new Date(W.date+'T'+hh(W.start))<new Date())return t('vPast');
+  return'';
+}
+async function onAct(b){
+  if(await onAct2(b))return;
+  const a=b.dataset.act;
+  if(a==='go')return go(b.dataset.v);
+  if(a==='lang'){L=L==='ar'?'en':'ar';localStorage.setItem('lang',L);return render()}
+  if(a==='help'){SHOWHELP=!SHOWHELP;return render()}
+  if(a==='out'){await api('/api/logout',{method:'POST'});U=null;ROOMS=[];RES=[];return go('login')}
+  if(a==='show'||a==='apply'){
+    ERR=readSlot();if(ERR){if(a==='show')return render();say(ERR);return}
+    say(t('load'));await loadSlot();say('');
+    if(a==='apply'){$('#list').innerHTML=list();return}
+    return go('free');
+  }
+  if(a==='pick'){W.room=+b.dataset.id;return go('review')}
+  if(a==='confirm'){
+    if(BUSY)return;BUSY=true;render();
+    const r=await api('/api/reservations',{method:'POST',body:JSON.stringify({room_id:W.room,date:W.date,start:hh(W.start),end:hh(W.start+W.len),group_size:W.group})});
+    BUSY=false;
+    if(r.status===201){CONF=r.body.data.booking_reference;return go('done')}
+    if(r.status===409){ALT=r.body.alternatives||[];ALT.forEach(x=>{if(!ROOMS.find(y=>y.room_id===x.room_id))ROOMS.push(x)});return go('conflict')}
+    if(r.status===401){U=null;return go('login')}
+    ERR=errMsg(r);return render();
+  }
+  if(a==='cancelRes'){if(confirm(t('cQ'))){const r=await api('/api/reservations/'+b.dataset.id,{method:'DELETE'});if(r.status!==200)say(errMsg(r));await loadRes();render()}}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b)onAct(b)});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();if(e.target.id!=='lf')return;
+  const r=await api('/api/login',{method:'POST',body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
+  if(r.status===200){U=r.body.data;go('dash')}else{$('#lerr').hidden=false;$('#lerr').textContent=r.status===401?t('badLogin'):errMsg(r)}
+});
+setInterval(async()=>{if(!U||document.hidden)return;if(V==='dash'){await Promise.all([loadRooms(),loadRes()]);render()}else if((V==='rooms'||V==='free')&&$('#list')){await loadRooms();$('#list').innerHTML=list()}},15000);
+(async()=>{const r=await api('/api/me');if(r.status===200){U=r.body.data;go('dash')}else go('login')})();
+</script>
+</body>
+</html>
