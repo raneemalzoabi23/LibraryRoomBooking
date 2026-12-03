@@ -380,13 +380,32 @@ def chat():
     if not msg: return fail("VALIDATION_ERROR", "Message is empty.", 400)
     lang = "ar" if (ai.is_ar(msg) or b.get("lang") == "ar") else "en"; M = ai.MSG[lang]
     old = b.get("state") if isinstance(b.get("state"), dict) else {}
-    st = {k: old[k] for k in ("date", "start", "end", "group", "quiet", "facilities") if old.get(k)}
+    st = {k: old[k] for k in ("date", "start", "end", "group", "quiet", "facilities", "ask", "hour") if old.get(k) is not None and old.get(k) != ""}
     new = ai.parse(msg)
+    dur = new.pop("duration", None)
+    bare = re.fullmatch(r"\s*(\d{1,2})\s*", msg.translate(ai._AD))  # a lone number answers the last question
+    if bare and st.get("ask") == "group" and "group" not in new: new["group"] = int(bare.group(1))
     def reply(text, rooms=(), handoff=False): return ok({"reply": text, "state": st, "rooms": list(rooms), "handoff": handoff, "demo": True})
     if new.pop("minutes", False): return reply(M["whole"])
+    if st.get("ask") == "ampm" and st.get("hour") is not None and "start" not in new:  # answer to "PM or AM?"
+        mer = re.fullmatch(r"\s*(a\.?m\.?|p\.?m\.?|ص|م|صباحا|صباحاً|مساء|مساءً|مساءا)\s*", msg.lower())
+        if mer:
+            new["start"] = f"{ai._h(int(st['hour']), 'pm' if mer.group(1)[0] in 'pم' else 'am'):02d}:00"
+            st.pop("hour", None)
+    elif bare and st.get("ask") == "time" and "start" not in new and "end" not in new:  # a lone number as the time
+        n = int(bare.group(1))
+        if st.get("start"):  # start known, so this is the end hour
+            e = ai._h(n, None)
+            if e <= int(st["start"][:2]) and e < 12: e += 12
+            if e <= 23: new["end"] = f"{e:02d}:00"
+        elif 1 <= n <= 12:
+            st["hour"] = n; st["ask"] = "ampm"; return reply(M["ampm"].format(h=n))
+        elif 13 <= n <= 23: new["start"] = f"{n:02d}:00"
     st.update(new)
+    if dur and st.get("start") and not st.get("end") and int(st["start"][:2]) + dur <= 23: st["end"] = f"{int(st['start'][:2]) + dur:02d}:00"
     for k, q in (("date", "date"), ("start", "time"), ("end", "time"), ("group", "group")):
-        if not st.get(k): return reply(M[q])
+        if not st.get(k): st["ask"] = q; return reply(M[q])
+    st.pop("ask", None); st.pop("hour", None)
     slot, err = parse_slot({"date": st["date"], "start": st["start"], "end": st["end"], "group_size": st["group"]})
     if err:
         for k in ("date", "start", "end"): st.pop(k, None)

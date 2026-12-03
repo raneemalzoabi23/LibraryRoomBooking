@@ -14,14 +14,58 @@ def _h(h, mer):
     if m is None and 1 <= h < 8: return h + 12  # library hours assumption
     return h
 
+
+_MON = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+        "يناير": 1, "فبراير": 2, "مارس": 3, "ابريل": 4, "أبريل": 4, "مايو": 5, "يونيو": 6, "يوليو": 7, "اغسطس": 8, "أغسطس": 8,
+        "سبتمبر": 9, "اكتوبر": 10, "أكتوبر": 10, "نوفمبر": 11, "ديسمبر": 12}
+_MONRE = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|يناير|فبراير|مارس|[أا]بريل|مايو|يونيو|يوليو|[أا]غسطس|سبتمبر|[أا]كتوبر|نوفمبر|ديسمبر"
+_WD = [r"mon(day)?\b|الاثنين|الإثنين|الاتنين", r"tue(s|sday)?\b|الثلاثاء|الثلاثا|التلات", r"wed(nesday)?\b|الأربعاء|الاربعاء|الاربع",
+       r"thu(r|rs|rsday)?\b|الخميس", r"fri(day)?\b|الجمعة|الجمعه", r"sat(urday)?\b|السبت", r"sun(day)?\b|الأحد|الاحد"]  # Mon=0 ... Sun=6
+
+def _mk(y, m, d, today):
+    try:
+        x = dt.date(y, m, d)
+        if x < today: x = dt.date(y + 1, m, d)  # a past day/month means next year
+        return x
+    except ValueError: return None
+
+def _date(s, today):
+    """Find a date in the text. Returns (date or None, text with the date removed)."""
+    def cut(m): return s.replace(m.group(), " ", 1)
+    m = re.search(r"\d{4}-\d{2}-\d{2}", s)
+    if m:
+        try: return dt.date.fromisoformat(m.group()), cut(m)
+        except ValueError: pass
+    m = re.search(r"day after tomorrow|بعد غد|بعد بكرة|بعد بكره|بعد غدا|بعد غداً", s)
+    if m: return today + dt.timedelta(days=2), cut(m)
+    m = re.search(r"tomorrow|غدا|غداً|بكرة|بكره", s)
+    if m: return today + dt.timedelta(days=1), cut(m)
+    m = re.search(r"today|tonight|اليوم|الليلة", s)
+    if m: return today, cut(m)
+    m = re.search(r"\b(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:of\s+)?(" + _MONRE + r")", s)  # 5 december
+    if m:
+        x = _mk(today.year, _MON.get(m.group(2)[:3] if m.group(2).isascii() else m.group(2), 0), int(m.group(1)), today)
+        if x: return x, cut(m)
+    m = re.search(r"(" + _MONRE + r")\s*(\d{1,2})\b", s)  # december 5
+    if m:
+        x = _mk(today.year, _MON.get(m.group(1)[:3] if m.group(1).isascii() else m.group(1), 0), int(m.group(m.lastindex)), today)
+        if x: return x, cut(m)
+    m = re.search(r"\b(\d{1,2})/(\d{1,2})\b", s)  # 5/12 = day/month
+    if m:
+        x = _mk(today.year, int(m.group(2)), int(m.group(1)), today)
+        if x: return x, cut(m)
+    for i, p in enumerate(_WD):  # weekday name -> the next one coming up
+        m = re.search(r"\b(?:" + p + ")" if p[0].isascii() else p, s)
+        if m: return today + dt.timedelta(days=(i - today.weekday()) % 7 or 7), cut(m)
+    return None, s
+
 def parse(text, today=None):
     today = today or dt.date.today()
     s = text.translate(_AD).lower(); o = {}
-    iso = re.search(r"\d{4}-\d{2}-\d{2}", s)
-    if iso: o["date"] = iso.group(); s = s.replace(iso.group(), " ")
-    elif re.search(r"tomorrow|غدا|غداً|بكرة|بكره", s): o["date"] = (today + dt.timedelta(days=1)).isoformat()
-    elif re.search(r"today|اليوم", s): o["date"] = today.isoformat()
+    d, s = _date(s, today)
+    if d: o["date"] = d.isoformat()
     g = re.search(r"(\d+)\s*(?:students?|people|persons?|of us|طلاب|طالب|طالبات|اشخاص|أشخاص)", s)
+    g = g or re.search(r"(?:group of|for|مجموعة من|لـ?)\s*(\d{1,2})\b(?!\s*(?::|am|pm|ص|م|hour|hr|ساع))", s)
     if g: o["group"] = int(g.group(1))
     elif re.search(r"\b(alone|myself|solo)\b|وحدي|لوحدي", s): o["group"] = 1
     if re.search(r"quiet|silent|هادئ|هدوء", s): o["quiet"] = "quiet"
@@ -39,6 +83,10 @@ def parse(text, today=None):
             st, mins = _h(int(m.group(1)), m.group(3)), (m.group(2),)
             d = re.search(r"(\d+)\s*(?:hours?|hrs?|ساعات|ساعة)", s)
             if d: en = st + int(d.group(1))
+    if st is None:
+        d = re.search(r"(\d+)\s*(?:hours?|hrs?|ساعات|ساعة)", s)
+        if d: o["duration"] = int(d.group(1))
+        elif re.search(r"\b(an|one) hour\b|ساعة واحدة", s): o["duration"] = 1
     if any(x and int(x) for x in mins): o["minutes"] = True
     elif st is not None:
         o["start"] = f"{st:02d}:00"
@@ -49,12 +97,14 @@ MSG = {"en": {"date": "Which day do you need the room?", "time": "What time do y
   "group": "How many students will use the room?", "whole": "Bookings are in whole hours. Please give times like 2 PM to 4 PM.",
   "bad": "That time can't be booked: it may be in the past, or the end is before the start. Please give the day and time again.",
   "none": "No room is free for that time and group size. Try another time, or contact library staff.",
-  "found": "These rooms are free for {g} students on {d}, {s}–{e}. Pick one and I'll show a summary before booking anything."},
+  "found": "These rooms are free for {g} students on {d}, {s}–{e}. Pick one and I'll show a summary before booking anything.",
+  "ampm": "Please specify the time: is it {h} PM or {h} AM?"},
  "ar": {"date": "في أي يوم تحتاج الغرفة؟", "time": "في أي وقت تحتاجها؟ مثال: «من ٢ م إلى ٤ م».",
   "group": "كم عدد الطلاب الذين سيستخدمون الغرفة؟", "whole": "الحجز بالساعات الكاملة. يرجى ذكر الوقت مثل ٢ م إلى ٤ م.",
   "bad": "لا يمكن حجز هذا الوقت: قد يكون في الماضي أو أن النهاية قبل البداية. يرجى ذكر اليوم والوقت مرة أخرى.",
   "none": "لا توجد غرفة متاحة لهذا الوقت وعدد الطلاب. جرّب وقتًا آخر أو تواصل مع موظفي المكتبة.",
-  "found": "هذه الغرف متاحة لـ{g} طلاب بتاريخ {d} من {s} إلى {e}. اختر غرفة وسأعرض ملخصًا قبل أي حجز."}}
+  "found": "هذه الغرف متاحة لـ{g} طلاب بتاريخ {d} من {s} إلى {e}. اختر غرفة وسأعرض ملخصًا قبل أي حجز.",
+  "ampm": "يرجى تحديد الوقت: هل هي الساعة {h} مساءً (م) أم {h} صباحًا (ص)؟"}}
 
 _R = {"en": {"cap": "fits your group of {g}", "tight": "is a close fit for your group size", "quiet": "matches your quiet-room preference",
   "collab": "suits group work", "fac": "has {f}", "avail": "is free at your selected time", "liked": "is a room you chose before"},
