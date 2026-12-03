@@ -380,10 +380,15 @@ def chat():
     if not msg: return fail("VALIDATION_ERROR", "Message is empty.", 400)
     lang = "ar" if (ai.is_ar(msg) or b.get("lang") == "ar") else "en"; M = ai.MSG[lang]
     old = b.get("state") if isinstance(b.get("state"), dict) else {}
-    st = {k: old[k] for k in ("date", "start", "end", "group", "quiet", "facilities", "ask", "hour") if old.get(k) is not None and old.get(k) != ""}
+    st = {k: old[k] for k in ("date", "start", "end", "group", "quiet", "facilities", "ask", "hour", "weekday") if old.get(k) is not None and old.get(k) != ""}
     new = ai.parse(msg)
     dur = new.pop("duration", None)
+    wd = new.pop("weekday", None)
+    if wd is not None: st["weekday"] = wd; st.pop("date", None)  # only a day name was given: forget any old date, ask for the date
     bare = re.fullmatch(r"\s*(\d{1,2})\s*", msg.translate(ai._AD))  # a lone number answers the last question
+    if bare and st.get("ask") == "date" and "date" not in new:  # a lone number answers "which date?" as a day of the month
+        x = ai.next_day_of_month(int(bare.group(1)), dt.date.today())
+        if x: new["date"] = x.isoformat()
     if bare and st.get("ask") == "group" and "group" not in new: new["group"] = int(bare.group(1))
     def reply(text, rooms=(), handoff=False): return ok({"reply": text, "state": st, "rooms": list(rooms), "handoff": handoff, "demo": True})
     if new.pop("minutes", False): return reply(M["whole"])
@@ -402,9 +407,20 @@ def chat():
             st["hour"] = n; st["ask"] = "ampm"; return reply(M["ampm"].format(h=n))
         elif 13 <= n <= 23: new["start"] = f"{n:02d}:00"
     st.update(new)
+    if "date" in new and st.get("weekday") is not None:  # the date must really fall on the day name they said
+        x = dt.date.fromisoformat(st["date"])
+        if x.weekday() != st["weekday"]:
+            st.pop("date", None); st["ask"] = "date"
+            return reply(M["wmis"].format(d=x.isoformat(), x=ai.day_name(x, lang), w=ai.day_name(dt.date.today() + dt.timedelta(days=(st["weekday"] - dt.date.today().weekday()) % 7), lang)))
+        st.pop("weekday", None)
     if dur and st.get("start") and not st.get("end") and int(st["start"][:2]) + dur <= 23: st["end"] = f"{int(st['start'][:2]) + dur:02d}:00"
     for k, q in (("date", "date"), ("start", "time"), ("end", "time"), ("group", "group")):
-        if not st.get(k): st["ask"] = q; return reply(M[q])
+        if not st.get(k):
+            st["ask"] = q
+            if q == "date" and st.get("weekday") is not None:
+                a, b2 = ai.upcoming(st["weekday"], dt.date.today())
+                return reply(M["wdate"].format(w=ai.day_name(a, lang), a=a.isoformat(), b=b2.isoformat()))
+            return reply(M[q])
     st.pop("ask", None); st.pop("hour", None)
     slot, err = parse_slot({"date": st["date"], "start": st["start"], "end": st["end"], "group_size": st["group"]})
     if err:
@@ -417,7 +433,7 @@ def chat():
         cur.execute("INSERT INTO ai_interaction_logs (user_id, interaction_type, request_summary, response_summary) VALUES (%s,'chat',%s,%s)",
                     (session["user_id"], f"parsed date/time/group={g} quiet={st.get('quiet')}", f"{len(rooms)} rooms offered"))
         conn.commit()
-    txt = M["found"].format(g=g, d=d.isoformat(), s=s.strftime("%H:%M"), e=e.strftime("%H:%M")) if rooms else M["none"]
+    txt = M["found"].format(g=g, d=ai.day_name(d, lang) + " " + d.isoformat(), s=s.strftime("%H:%M"), e=e.strftime("%H:%M")) if rooms else M["none"]
     return reply(txt, rooms, handoff=not rooms)
 
 

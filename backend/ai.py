@@ -19,8 +19,29 @@ _MON = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "a
         "يناير": 1, "فبراير": 2, "مارس": 3, "ابريل": 4, "أبريل": 4, "مايو": 5, "يونيو": 6, "يوليو": 7, "اغسطس": 8, "أغسطس": 8,
         "سبتمبر": 9, "اكتوبر": 10, "أكتوبر": 10, "نوفمبر": 11, "ديسمبر": 12}
 _MONRE = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|يناير|فبراير|مارس|[أا]بريل|مايو|يونيو|يوليو|[أا]غسطس|سبتمبر|[أا]كتوبر|نوفمبر|ديسمبر"
-_WD = [r"mon(day)?\b|الاثنين|الإثنين|الاتنين", r"tue(s|sday)?\b|الثلاثاء|الثلاثا|التلات", r"wed(nesday)?\b|الأربعاء|الاربعاء|الاربع",
-       r"thu(r|rs|rsday)?\b|الخميس", r"fri(day)?\b|الجمعة|الجمعه", r"sat(urday)?\b|السبت", r"sun(day)?\b|الأحد|الاحد"]  # Mon=0 ... Sun=6
+_AL = r"(?:ال|لل)"  # "الأحد" and the merged "للأحد" (for Sunday)
+_WD = [(r"mon(?:day)?", _AL + r"(?:اثنين|إثنين|اتنين)"), (r"tue(?:s|sday)?", _AL + r"(?:ثلاثاء|ثلاثا|تلات)"),
+       (r"wed(?:nesday)?", _AL + r"(?:أربعاء|اربعاء|اربع)"), (r"thu(?:r|rs|rsday)?", _AL + r"خميس"),
+       (r"fri(?:day)?", _AL + r"(?:جمعة|جمعه)"), (r"sat(?:urday)?", _AL + r"سبت"), (r"sun(?:day)?", _AL + r"(?:أحد|احد)")]  # Mon=0 ... Sun=6
+_DN = {"en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+       "ar": ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]}
+
+def day_name(d, lang="en"): return _DN[lang][d.weekday()]
+
+def upcoming(wd, today, n=2):
+    """The next n dates that fall on weekday wd (0=Monday), starting from today."""
+    first = today + dt.timedelta(days=(wd - today.weekday()) % 7)
+    return [first + dt.timedelta(days=7 * i) for i in range(n)]
+
+def next_day_of_month(n, today):
+    """A lone number such as '13' -> the next date (today or later) with that day of the month."""
+    y, m = today.year, today.month
+    for _ in range(13):
+        try:
+            x = dt.date(y, m, n)
+            if x >= today: return x
+        except ValueError: pass
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
 def _mk(y, m, d, today):
     try:
@@ -54,16 +75,17 @@ def _date(s, today):
     if m:
         x = _mk(today.year, int(m.group(2)), int(m.group(1)), today)
         if x: return x, cut(m)
-    for i, p in enumerate(_WD):  # weekday name -> the next one coming up
-        m = re.search(r"\b(?:" + p + ")" if p[0].isascii() else p, s)
-        if m: return today + dt.timedelta(days=(i - today.weekday()) % 7 or 7), cut(m)
+    for i, (en, ar) in enumerate(_WD):  # weekday name -> the next one coming up (also "Sundays", "للأحد", "ليوم الأحد")
+        m = re.search(r"\b(?:" + en + r")s?\b|" + ar, s)
+        if m: return ("wd", i), cut(m)  # only a weekday name: the app asks which date, it never guesses
     return None, s
 
 def parse(text, today=None):
     today = today or dt.date.today()
     s = text.translate(_AD).lower(); o = {}
     d, s = _date(s, today)
-    if d: o["date"] = d.isoformat()
+    if isinstance(d, tuple): o["weekday"] = d[1]
+    elif d: o["date"] = d.isoformat()
     g = re.search(r"(\d+)\s*(?:students?|people|persons?|of us|طلاب|طالب|طالبات|اشخاص|أشخاص)", s)
     g = g or re.search(r"(?:group of|for|مجموعة من|لـ?)\s*(\d{1,2})\b(?!\s*(?::|am|pm|ص|م|hour|hr|ساع))", s)
     if g: o["group"] = int(g.group(1))
@@ -98,13 +120,17 @@ MSG = {"en": {"date": "Which day do you need the room?", "time": "What time do y
   "bad": "That time can't be booked: it may be in the past, or the end is before the start. Please give the day and time again.",
   "none": "No room is free for that time and group size. Try another time, or contact library staff.",
   "found": "These rooms are free for {g} students on {d}, {s}–{e}. Pick one and I'll show a summary before booking anything.",
-  "ampm": "Please specify the time: is it {h} PM or {h} AM?"},
+  "ampm": "Please specify the time: is it {h} PM or {h} AM?",
+  "wdate": "Which {w} do you mean? Please give the date, for example {a} or {b}, or just the day number.",
+  "wmis": "{d} is a {x}, not a {w}. Which date do you mean?"},
  "ar": {"date": "في أي يوم تحتاج الغرفة؟", "time": "في أي وقت تحتاجها؟ مثال: «من ٢ م إلى ٤ م».",
   "group": "كم عدد الطلاب الذين سيستخدمون الغرفة؟", "whole": "الحجز بالساعات الكاملة. يرجى ذكر الوقت مثل ٢ م إلى ٤ م.",
   "bad": "لا يمكن حجز هذا الوقت: قد يكون في الماضي أو أن النهاية قبل البداية. يرجى ذكر اليوم والوقت مرة أخرى.",
   "none": "لا توجد غرفة متاحة لهذا الوقت وعدد الطلاب. جرّب وقتًا آخر أو تواصل مع موظفي المكتبة.",
   "found": "هذه الغرف متاحة لـ{g} طلاب بتاريخ {d} من {s} إلى {e}. اختر غرفة وسأعرض ملخصًا قبل أي حجز.",
-  "ampm": "يرجى تحديد الوقت: هل هي الساعة {h} مساءً (م) أم {h} صباحًا (ص)؟"}}
+  "ampm": "يرجى تحديد الوقت: هل هي الساعة {h} مساءً (م) أم {h} صباحًا (ص)؟",
+  "wdate": "أي {w} تقصد؟ يرجى ذكر التاريخ، مثل {a} أو {b}، أو رقم اليوم فقط.",
+  "wmis": "{d} هو يوم {x} وليس {w}. ما التاريخ الذي تقصده؟"}}
 
 _R = {"en": {"cap": "fits your group of {g}", "tight": "is a close fit for your group size", "quiet": "matches your quiet-room preference",
   "collab": "suits group work", "fac": "has {f}", "avail": "is free at your selected time", "liked": "is a room you chose before"},
