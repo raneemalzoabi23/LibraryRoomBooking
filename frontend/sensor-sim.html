@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room 1 sensor simulator</title>
+<style>
+:root{--navy:#183153;--btn:#17756F;--bg:#F6F8FB;--txt:#263445;--mut:#566277;--line:#E3E8EF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 16px;font-weight:700}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 10px;color:var(--navy)}
+.oled{background:#000;color:#9ef;font:15px/1.5 ui-monospace,Menlo,monospace;border-radius:8px;padding:12px;white-space:pre}
+.leds{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap}
+.led{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px}
+.led i{width:18px;height:18px;border-radius:50%;background:#ccc;display:inline-block}
+.led.on.g i{background:#1fb34a;box-shadow:0 0 10px #1fb34a}
+.led.on.r i{background:#e0302a;box-shadow:0 0 10px #e0302a}
+.led.on.y i{background:#f2c200;box-shadow:0 0 10px #f2c200}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+button{font:inherit;min-height:56px;padding:8px 14px;border-radius:10px;border:2px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;font-weight:600}
+button.a{background:#1b8f3a;border-color:#1b8f3a;color:#fff}
+button.b{background:#2050c8;border-color:#2050c8;color:#fff}
+button.on{background:var(--btn);border-color:var(--btn);color:#fff}
+.mut{color:var(--mut);font-size:14px}
+#log{font:13px/1.4 ui-monospace,Menlo,monospace;background:#f0f2f5;border-radius:8px;padding:10px;height:160px;overflow:auto;white-space:pre-wrap}
+a{color:var(--btn)}
+</style>
+</head>
+<body>
+<header>Smart Study Room · Room 1 sensor simulator</header>
+<div class="wrap">
+  <div id="auth" class="card" hidden>Please <a href="/">sign in</a> first, then come back to this page.</div>
+
+  <div class="card">
+    <h2>Device display</h2>
+    <div class="oled" id="oled"></div>
+    <div class="leds">
+      <span class="led g" id="ledG"><i></i>Available</span>
+      <span class="led r" id="ledR"><i></i>Occupied</span>
+      <span class="led y" id="ledY"><i></i>Door open</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>IR break-beam people counter</h2>
+    <p class="mut">Entry: tap IR A then IR B within 2.5 s. Exit: tap IR B then IR A.</p>
+    <div class="row">
+      <button class="a" id="irA">IR A (entry side)</button>
+      <button class="b" id="irB">IR B (exit side)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>PIR motion and door contact</h2>
+    <div class="row">
+      <button id="pir">Simulate motion</button>
+      <button id="door">Door: CLOSED</button>
+    </div>
+    <p class="mut">Motion stays on for 30 s, like the PIR sensor.</p>
+  </div>
+
+  <div class="card">
+    <h2>Serial monitor</h2>
+    <div id="log"></div>
+  </div>
+</div>
+<script>
+const ROOM_ID = 1, CAPACITY = 4, SEQ_MS = 2500, PIR_MS = 30000, HEARTBEAT_MS = 10000;
+let occ = 0, motion = false, door = false, pending = null, seqStart = 0, pirTimer = null;
+const $ = id => document.getElementById(id);
+
+function log(msg){
+  const l = $('log'); l.textContent += new Date().toLocaleTimeString('en-GB') + '  ' + msg + '\n';
+  l.scrollTop = l.scrollHeight;
+}
+function draw(){
+  $('oled').textContent = 'SMART STUDY ROOM\n---------------------\nRoom ID: ' + ROOM_ID +
+    '\nOccupancy: ' + occ + '/' + CAPACITY + '\nDoor: ' + (door ? 'OPEN' : 'CLOSED') +
+    '\nMotion: ' + (motion ? 'YES' : 'NO');
+  $('ledR').classList.toggle('on', occ > 0);
+  $('ledY').classList.toggle('on', occ === 0 && door);
+  $('ledG').classList.toggle('on', occ === 0 && !door);
+  $('door').textContent = 'Door: ' + (door ? 'OPEN' : 'CLOSED');
+  $('door').classList.toggle('on', door);
+  $('pir').classList.toggle('on', motion);
+}
+async function send(){
+  const body = {room_id: ROOM_ID, occupancy: occ, pir_motion: motion, door_open: door};
+  try {
+    const r = await fetch('/api/sensors/sim', {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    if (r.status === 401) { $('auth').hidden = false; log('[HTTP] 401: not signed in.'); return; }
+    $('auth').hidden = true;
+    log('[HTTP] ' + r.status + ' ' + JSON.stringify(body));
+  } catch (e) { log('[HTTP] Request failed: ' + e.message); }
+}
+function change(){ draw(); send(); }
+
+function ir(which){
+  const now = Date.now();
+  if (pending && now - seqStart > SEQ_MS) { pending = null; log('[IR] Incomplete sequence timed out.'); }
+  if (which === 'A') {
+    if (pending === 'B') { pending = null;
+      if (occ > 0) { occ--; log('[EXIT] Occupancy: ' + occ + '/' + CAPACITY); change(); }
+      else log('[EXIT] Room is already empty.');
+    } else if (!pending) { pending = 'A'; seqStart = now; log('[IR] A detected; waiting for B (entry).'); }
+    else log('[IR] Repeated A ignored while waiting for B.');
+  } else {
+    if (pending === 'A') { pending = null;
+      if (occ < CAPACITY) { occ++; log('[ENTRY] Occupancy: ' + occ + '/' + CAPACITY); change(); }
+      else log('[ENTRY] Room is at full capacity.');
+    } else if (!pending) { pending = 'B'; seqStart = now; log('[IR] B detected; waiting for A (exit).'); }
+    else log('[IR] Repeated B ignored while waiting for A.');
+  }
+}
+$('irA').onclick = () => ir('A');
+$('irB').onclick = () => ir('B');
+$('door').onclick = () => { door = !door; log('[DOOR] ' + (door ? 'OPEN' : 'CLOSED')); change(); };
+$('pir').onclick = () => {
+  if (!motion) { motion = true; log('[PIR] Motion: DETECTED'); change(); }
+  clearTimeout(pirTimer);
+  pirTimer = setTimeout(() => { motion = false; log('[PIR] Motion: NONE'); change(); }, PIR_MS);
+};
+
+(async () => {
+  draw();
+  try {
+    const r = await fetch('/api/rooms', {credentials: 'same-origin'});
+    const room = (await r.json()).find(x => x.room_id === ROOM_ID);
+    if (room && room.current_occupancy != null) {
+      occ = Math.min(room.current_occupancy, CAPACITY); door = !!room.door_open;
+      log('[Setup] Starting from the site\'s current Room 1 state.');
+    }
+  } catch (e) { log('[Setup] Could not read current room state; starting at 0.'); }
+  draw(); send();
+  setInterval(send, HEARTBEAT_MS);  // keeps the site from showing "Sensor data is old"
+})();
+</script>
+</body>
+</html>
