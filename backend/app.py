@@ -127,7 +127,22 @@ def update_sensor_data():
         return fail("DEVICE_AUTH_NOT_CONFIGURED", "Sensor updates are disabled until DEVICE_TOKEN is configured.", 503)
     if not hmac.compare_digest(request.headers.get("X-Device-Token", ""), token):
         return fail("DEVICE_UNAUTHORIZED", "Invalid device token.", 401)
-    data = request.get_json(silent=True)
+    return apply_sensor_update(request.get_json(silent=True))
+
+
+@app.route("/sensor-sim")
+def sensor_sim_page():
+    """Phone-friendly sensor simulator page (stands in for the ESP32 during demos)."""
+    return send_from_directory(FRONTEND, "sensor-sim.html")
+
+@app.post("/api/sensors/sim")
+@login_required
+def sim_sensor_update():
+    """Same update as the device endpoint, authorised by the signed-in session instead of the device token."""
+    return apply_sensor_update(request.get_json(silent=True))
+
+
+def apply_sensor_update(data):
     if not data or not all(k in data for k in ("room_id", "occupancy", "pir_motion", "door_open")):
         return fail("VALIDATION_ERROR", "Missing required fields.", 400)
     if (type(data["room_id"]) is not int or type(data["occupancy"]) is not int
